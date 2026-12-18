@@ -1,52 +1,7 @@
-name: Build Nova Capes
-
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/bin
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: sunrise-mod-${{ runner.os }}-v1
-
-      - name: Install cargo-sunrise-mod
-        run: |
-          if ! command -v cargo-sunrise-mod >/dev/null 2>&1; then
-            cargo install --locked --git https://github.com/sunrise-org/sunrise cargo-sunrise-mod
-          fi
-
-      - name: Generate project
-        run: cargo sunrise-mod new nova-capes --template native --sunrise dev-2026-12-02-814d486
-
       - name: Copy manifest and source
         run: |
-          cp sunrise-mod.toml nova-capes/sunrise-mod.toml
           cp src/lib.rs nova-capes/src/lib.rs
+          # optional: nicer display name
+          sed -i 's/^name = .*/name = "Nova Capes"/' nova-capes/sunrise-mod.toml
           echo "--- manifest ---"
           cat nova-capes/sunrise-mod.toml
-
-      - name: Build
-        run: |
-          set -euxo pipefail
-          cd nova-capes
-          cargo sunrise-mod build
-
-      - name: Upload .smod
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nova-capes-smod
-          path: nova-capes/target/sunrise-mod/*.smod
-          if-no-files-found: error
