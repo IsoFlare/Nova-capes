@@ -1,14 +1,9 @@
-use mod_api::{
-    self, ClientHost, ClientPlayerLoggingInEvent, ClientTickPostEvent, DrawContext, Flow, Hooks,
-    Registrar, RegistrationContext, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent,
-    ScreenRenderPostEvent, ScreenView,
-};
+use mod_api::{self, Hooks};
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
 const MOD_ID: &str = "nova_capes";
 
-// (identifier, display name, ARGB swatch color)
 const CAPES: &[(&str, &str, u32)] = &[
     ("nova_capes:classic_red", "Classic Red", 0xFFAA2020),
     ("nova_capes:classic_blue", "Classic Blue", 0xFF2040AA),
@@ -86,8 +81,12 @@ fn write_save() {
 struct NovaCapes;
 
 #[mod_api::sunrise_mod]
-impl Hooks for NovaCapes {
-    fn register(&self, _registrar: &mut dyn Registrar, ctx: &RegistrationContext) {
+impl mod_api::Hooks for NovaCapes {
+    fn register(
+        &self,
+        _registrar: &mut dyn mod_api::Registrar,
+        ctx: &mod_api::RegistrationContext,
+    ) {
         if let Some(dir) = ctx.instance_dir().and_then(|d| d.to_path_buf()) {
             let path = dir.join("config").join("nova_capes").join("state.txt");
             state().lock().unwrap().config_path = Some(path);
@@ -100,13 +99,17 @@ impl Hooks for NovaCapes {
 
     fn client_player_logging_in(
         &self,
-        _host: &mut dyn ClientHost,
-        _event: &mut ClientPlayerLoggingInEvent,
+        _host: &mut dyn mod_api::ClientHost,
+        _event: &mut mod_api::ClientPlayerLoggingInEvent,
     ) {
         state().lock().unwrap().pending_open = true;
     }
 
-    fn client_tick_post(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPostEvent) {
+    fn client_tick_post(
+        &self,
+        host: &mut dyn mod_api::ClientHost,
+        _event: &mut mod_api::ClientTickPostEvent,
+    ) {
         let should_open = {
             let mut st = state().lock().unwrap();
             if st.pending_open {
@@ -121,7 +124,11 @@ impl Hooks for NovaCapes {
         }
     }
 
-    fn screen_render_post(&self, host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
+    fn screen_render_post(
+        &self,
+        host: &dyn mod_api::ClientHost,
+        event: &mut mod_api::ScreenRenderPostEvent<'_>,
+    ) {
         if event.screen.mod_screen != Some(MOD_ID) {
             return;
         }
@@ -130,40 +137,36 @@ impl Hooks for NovaCapes {
 
     fn screen_mouse_button_pressed_pre(
         &self,
-        host: &mut dyn ClientHost,
-        event: &mut ScreenMouseButtonPressedPreEvent<'_>,
-    ) -> Flow {
+        host: &mut dyn mod_api::ClientHost,
+        event: &mut mod_api::ScreenMouseButtonPressedPreEvent<'_>,
+    ) -> mod_api::Flow {
         if event.screen.mod_screen != Some(MOD_ID) {
-            return Flow::Continue;
+            return mod_api::Flow::Continue;
         }
         if event.button == 0 && handle_click(host, event.screen) {
-            return Flow::Cancel;
+            return mod_api::Flow::Cancel;
         }
-        Flow::Continue
+        mod_api::Flow::Continue
     }
 
     fn screen_key_pressed_pre(
         &self,
-        host: &mut dyn ClientHost,
-        event: &mut ScreenKeyPressedPreEvent<'_>,
-    ) -> Flow {
+        host: &mut dyn mod_api::ClientHost,
+        event: &mut mod_api::ScreenKeyPressedPreEvent<'_>,
+    ) -> mod_api::Flow {
         if event.screen.mod_screen == Some(MOD_ID) && event.key == "key.keyboard.escape" {
             host.mod_screen_close(MOD_ID);
-            return Flow::Cancel;
+            return mod_api::Flow::Cancel;
         }
-        Flow::Continue
-    }
-
-    fn client_level_unload(
-        &self,
-        _host: &mut dyn ClientHost,
-        _event: &mut mod_api::ClientLevelUnloadEvent<'_>,
-    ) {
-        write_save();
+        mod_api::Flow::Continue
     }
 }
 
-fn draw_wardrobe(_host: &dyn ClientHost, draw: &mut dyn DrawContext, screen: &ScreenView<'_>) {
+fn draw_wardrobe(
+    _host: &dyn mod_api::ClientHost,
+    draw: &mut dyn mod_api::DrawContext,
+    screen: &mod_api::ScreenView<'_>,
+) {
     let [w, h] = draw.size();
     draw.fill([0.0, 0.0, w, h], 0xFF121212);
 
@@ -176,7 +179,8 @@ fn draw_wardrobe(_host: &dyn ClientHost, draw: &mut dyn DrawContext, screen: &Sc
     );
 
     let current_tab = state().lock().unwrap().tab;
-    let tabs = [(TAB_LIBRARY, "Library", 20.0), (TAB_ABOUT, "About", 130.0)];
+    let tabs: [(&str, &str, f32); 2] =
+        [(TAB_LIBRARY, "Library", 20.0), (TAB_ABOUT, "About", 130.0)];
     for (tab, label, tx) in tabs {
         let active = current_tab == tab;
         draw.fill(
@@ -205,41 +209,50 @@ fn draw_wardrobe(_host: &dyn ClientHost, draw: &mut dyn DrawContext, screen: &Sc
     );
 }
 
-fn draw_library(draw: &mut dyn DrawContext, screen: &ScreenView<'_>) {
+fn draw_library(draw: &mut dyn mod_api::DrawContext, screen: &mod_api::ScreenView<'_>) {
     let equipped = state().lock().unwrap().equipped.clone();
     let mx = screen.mouse[0];
     let my = screen.mouse[1];
 
-    let mut y = 116.0;
-    for (id, name, color) in CAPES.iter() {
+    let mut y: f32 = 116.0;
+    for &(id, name, color) in CAPES.iter() {
         let hovered = mx >= 20.0 && mx <= 300.0 && my >= y && my <= y + 44.0;
         draw.fill(
             [20.0, y, 280.0, 44.0],
             if hovered { 0xFF252525 } else { 0xFF1B1B1B },
         );
-        draw.fill([20.0, y, 44.0, 44.0], *color);
+        draw.fill([20.0, y, 44.0, 44.0], color);
         draw.text(name, [70.0, y + 8.0], 0xFFFFFFFF, true);
         draw.text(id, [70.0, y + 24.0], 0xFF888888, false);
-        if equipped.as_deref() == Some(*id) {
+        if equipped.as_deref() == Some(id) {
             draw.text("EQUIPPED", [220.0, y + 14.0], 0xFF39FF14, true);
         }
         y += 50.0;
     }
 }
 
-fn draw_about(draw: &mut dyn DrawContext) {
+fn draw_about(draw: &mut dyn mod_api::DrawContext) {
     draw.text("Nova Capes 0.1.0", [20.0, 116.0], 0xFFFFFFFF, true);
     draw.text("Developer: IsoFlare", [20.0, 140.0], 0xFFAAAAAA, false);
-    draw.text("Cape wardrobe for Starling Launcher.", [20.0, 162.0], 0xFFAAAAAA, false);
-    draw.text("Player rendering: coming in next update.", [20.0, 200.0], 0xFFAA8800, false);
+    draw.text(
+        "Cape wardrobe for Starling Launcher.",
+        [20.0, 162.0],
+        0xFFAAAAAA,
+        false,
+    );
+    draw.text(
+        "Player rendering: coming in next update.",
+        [20.0, 200.0],
+        0xFFAA8800,
+        false,
+    );
 }
 
-fn handle_click(_host: &mut dyn ClientHost, screen: &ScreenView<'_>) -> bool {
+fn handle_click(_host: &mut dyn mod_api::ClientHost, screen: &mod_api::ScreenView<'_>) -> bool {
     let mx = screen.mouse[0];
     let my = screen.mouse[1];
 
-    // Tabs
-    let tabs = [(TAB_LIBRARY, 20.0), (TAB_ABOUT, 130.0)];
+    let tabs: [(&str, f32); 2] = [(TAB_LIBRARY, 20.0), (TAB_ABOUT, 130.0)];
     for (tab, tx) in tabs {
         if mx >= tx && mx <= tx + 100.0 && my >= 70.0 && my <= 96.0 {
             state().lock().unwrap().tab = tab;
@@ -248,12 +261,11 @@ fn handle_click(_host: &mut dyn ClientHost, screen: &ScreenView<'_>) -> bool {
         }
     }
 
-    // Library capes
     if state().lock().unwrap().tab == TAB_LIBRARY {
-        let mut y = 116.0;
-        for (id, _name, _color) in CAPES.iter() {
+        let mut y: f32 = 116.0;
+        for &(id, _name, _color) in CAPES.iter() {
             if mx >= 20.0 && mx <= 300.0 && my >= y && my <= y + 44.0 {
-                state().lock().unwrap().equipped = Some((*id).to_string());
+                state().lock().unwrap().equipped = Some(id.to_string());
                 write_save();
                 return true;
             }
