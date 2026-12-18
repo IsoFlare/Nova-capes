@@ -1,0 +1,50 @@
+name: Build Nova Capes
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install cargo-sunrise-mod
+        run: cargo install --locked --git https://github.com/sunrise-org/sunrise cargo-sunrise-mod
+
+      - name: Generate scaffold and merge source
+        run: |
+          cargo sunrise-mod new nova-capes --template native --sunrise dev-2026-12-02-814d486
+          cp sunrise-mod.toml nova-capes/sunrise-mod.toml
+          cp src/lib.rs nova-capes/src/lib.rs
+
+      - name: Check
+        id: check
+        working-directory: nova-capes
+        run: cargo sunrise-mod check 2>&1 | tee /tmp/check.log
+
+      - name: Build
+        id: build
+        working-directory: nova-capes
+        run: cargo sunrise-mod build 2>&1 | tee /tmp/build.log
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: |
+            /tmp/check.log
+            /tmp/build.log
+
+      - name: Upload .smod
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-capes-smod
+          path: nova-capes/target/sunrise-mod/*.smod
