@@ -30,10 +30,21 @@ jobs:
       - name: Generate project
         run: |
           cargo sunrise-mod new nova-capes --template native --sunrise dev-2026-12-02-814d486
-          echo "=== sunrise-mod.toml ==="
-          cat nova-capes/sunrise-mod.toml
-          echo "=== Cargo.toml ==="
-          cat nova-capes/Cargo.toml
+
+      - name: Dump SDK API
+        run: |
+          {
+            echo "=== cargo sunrise-mod --help ==="
+            cargo sunrise-mod --help || true
+            echo "=== hooks help ==="
+            cargo sunrise-mod hooks --help || true
+            echo "=== hooks list ==="
+            cargo sunrise-mod hooks || true
+            echo "=== sdk files ==="
+            find nova-capes/.sunrise -maxdepth 6 -type f 2>/dev/null || true
+            echo "=== mod_api pub items ==="
+            grep -rnE "pub (trait|struct|enum|fn|type|const)" nova-capes/.sunrise/sdk 2>/dev/null | head -n 400 || true
+          } > sdk-dump.txt
 
       - name: Copy our source
         run: |
@@ -45,12 +56,6 @@ jobs:
           cd nova-capes
           cargo sunrise-mod build
 
-      - name: List output files
-        if: always()
-        run: |
-          find nova-capes/target -name "*.smod" -print 2>/dev/null || true
-          ls -la nova-capes/target/sunrise-mod/ 2>/dev/null || true
-
       - name: Upload .smod
         if: success()
         uses: actions/upload-artifact@v4
@@ -58,3 +63,10 @@ jobs:
           name: nova-capes-smod
           path: nova-capes/target/sunrise-mod/*.smod
           if-no-files-found: error
+
+      - name: Upload SDK dump
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-dump
+          path: sdk-dump.txt
