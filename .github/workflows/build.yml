@@ -11,36 +11,45 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: sunrise-mod-${{ runner.os }}-v1
 
       - name: Install cargo-sunrise-mod
-        run: cargo install --locked --git https://github.com/sunrise-org/sunrise cargo-sunrise-mod
+        run: |
+          if ! command -v cargo-sunrise-mod >/dev/null 2>&1; then
+            cargo install --locked --git https://github.com/sunrise-org/sunrise cargo-sunrise-mod
+          fi
 
-      - name: Generate scaffold and merge source
+      - name: Generate project
         run: |
           cargo sunrise-mod new nova-capes --template native --sunrise dev-2026-12-02-814d486
-          cp sunrise-mod.toml nova-capes/sunrise-mod.toml
+          echo "=== sunrise-mod.toml ==="
+          cat nova-capes/sunrise-mod.toml
+          echo "=== Cargo.toml ==="
+          cat nova-capes/Cargo.toml
+
+      - name: Copy our source
+        run: |
           cp src/lib.rs nova-capes/src/lib.rs
 
-      - name: Check
-        id: check
-        working-directory: nova-capes
-        run: cargo sunrise-mod check 2>&1 | tee /tmp/check.log
-
       - name: Build
-        id: build
-        working-directory: nova-capes
-        run: cargo sunrise-mod build 2>&1 | tee /tmp/build.log
+        run: |
+          set -euxo pipefail
+          cd nova-capes
+          cargo sunrise-mod build
 
-      - name: Upload log
+      - name: List output files
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-log
-          path: |
-            /tmp/check.log
-            /tmp/build.log
+        run: |
+          find nova-capes/target -name "*.smod" -print 2>/dev/null || true
+          ls -la nova-capes/target/sunrise-mod/ 2>/dev/null || true
 
       - name: Upload .smod
         if: success()
@@ -48,3 +57,4 @@ jobs:
         with:
           name: nova-capes-smod
           path: nova-capes/target/sunrise-mod/*.smod
+          if-no-files-found: error
