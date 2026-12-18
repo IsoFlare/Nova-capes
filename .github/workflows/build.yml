@@ -1,104 +1,15 @@
-name: Build Nova Capes
-
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/bin
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: sunrise-mod-${{ runner.os }}-v1
-
-      - name: Install cargo-sunrise-mod
+      - name: Copy our source
         run: |
-          if ! command -v cargo-sunrise-mod >/dev/null 2>&1; then
-            cargo install --locked --git https://github.com/sunrise-org/sunrise cargo-sunrise-mod
-          fi
+          cat > nova-capes/sunrise-mod.toml << 'EOF'
+          [native]
+          build = "dev-2026-12-02-814d486"
 
-      - name: Generate project and save template
-        run: |
-          cargo sunrise-mod new nova-capes --template native --sunrise dev-2026-12-02-814d486
-          cp nova-capes/src/lib.rs template-lib.rs
-          cp nova-capes/Cargo.toml template-Cargo.toml
-          cp nova-capes/sunrise-mod.toml template-sunrise-mod.toml
-
-      - name: Verify SDK via check
-        run: |
+          [mod]
+          id = "nova_capes"
+          name = "Nova Capes"
+          version = "0.1.0"
+          authors = ["IsoFlare"]
+          license = "MIT"
+          description = "Cape wardrobe and cosmetic system."
+          EOF
           cp src/lib.rs nova-capes/src/lib.rs
-          cd nova-capes
-          cargo sunrise-mod check || true
-
-      - name: Dump real API and examples
-        run: |
-          mkdir -p sdk-focused
-          cd nova-capes
-          {
-            echo "=== hooks --all ==="
-            cargo sunrise-mod hooks --all || true
-            echo "=== hooks render ==="
-            cargo sunrise-mod hooks render || true
-            echo "=== hooks screen ==="
-            cargo sunrise-mod hooks screen || true
-            echo "=== hooks payload ==="
-            cargo sunrise-mod hooks payload || true
-            echo "=== hooks config ==="
-            cargo sunrise-mod hooks config || true
-            echo "=== hooks player ==="
-            cargo sunrise-mod hooks player || true
-            echo "=== hooks layer ==="
-            cargo sunrise-mod hooks layer || true
-            echo "=== hooks draw ==="
-            cargo sunrise-mod hooks draw || true
-            echo "=== hooks sprite ==="
-            cargo sunrise-mod hooks sprite || true
-            echo "=== hooks register ==="
-            cargo sunrise-mod hooks register || true
-          } > ../sdk-focused/hooks.txt
-
-          cp .sunrise/sdk/api/crates/sunrise-mod-vocab/src/hook_list.rs ../sdk-focused/ 2>/dev/null || true
-          cp .sunrise/sdk/api/crates/sunrise-mod-vocab/src/payload.rs ../sdk-focused/ 2>/dev/null || true
-          cp .sunrise/sdk/api/crates/sunrise-mod-vocab/src/configs.rs ../sdk-focused/ 2>/dev/null || true
-          cp .sunrise/sdk/api/crates/sunrise-mod-api/src/lib.rs ../sdk-focused/api-lib.rs 2>/dev/null || true
-          cp .sunrise/sdk/api/builtin/jei/src/lib.rs ../sdk-focused/jei-lib.rs 2>/dev/null || true
-          cp .sunrise/sdk/api/builtin/jei/src/gui.rs ../sdk-focused/jei-gui.rs 2>/dev/null || true
-          cp .sunrise/sdk/api/builtin/jei/src/network.rs ../sdk-focused/jei-network.rs 2>/dev/null || true
-          cp .sunrise/sdk/api/builtin/geckolib/src/lib.rs ../sdk-focused/gecko-lib.rs 2>/dev/null || true
-          cp .sunrise/sdk/api/builtin/geckolib/src/renderer.rs ../sdk-focused/gecko-renderer.rs 2>/dev/null || true
-          cp .sunrise/sdk/api/builtin/geckolib/src/network.rs ../sdk-focused/gecko-network.rs 2>/dev/null || true
-
-      - name: Build .smod
-        run: |
-          set -euxo pipefail
-          cd nova-capes
-          cargo sunrise-mod build
-
-      - name: Upload .smod
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nova-capes-smod
-          path: nova-capes/target/sunrise-mod/*.smod
-          if-no-files-found: error
-
-      - name: Upload focused SDK dump
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: sdk-focused
-          path: |
-            sdk-focused/
-            template-lib.rs
-            template-Cargo.toml
-            template-sunrise-mod.toml
