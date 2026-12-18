@@ -1,0 +1,7 @@
+      - name: Copy manifest and source
+        run: |
+          cp src/lib.rs nova-capes/src/lib.rs
+          # optional: nicer display name
+          sed -i 's/^name = .*/name = "Nova Capes"/' nova-capes/sunrise-mod.toml
+          echo "--- manifest ---"
+          cat nova-capes/sunrise-mod.toml
