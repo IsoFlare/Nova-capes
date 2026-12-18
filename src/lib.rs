@@ -207,6 +207,11 @@ impl mod_api::Hooks for NovaCapes {
             host.mod_screen_close(MOD_ID);
             return mod_api::Flow::Cancel;
         }
+        if e.screen.mod_screen != Some(MOD_ID) && e.key == "key.keyboard.n" {
+            if host.mod_screen_open(MOD_ID) {
+                return mod_api::Flow::Cancel;
+            }
+        }
         mod_api::Flow::Continue
     }
 }
@@ -289,6 +294,12 @@ fn draw(draw: &mut dyn mod_api::DrawContext, screen: &mod_api::ScreenView<'_>) {
                 },
                 [x + 280.0, 140.0],
                 0xFF39FF14,
+                false,
+            );
+            draw.text(
+                "Press N inside Inventory / Pause to open anytime",
+                [x, 400.0],
+                0xFF888888,
                 false,
             );
         }
