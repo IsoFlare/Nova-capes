@@ -4,12 +4,4 @@
           [native]
           build = "dev-2026-12-02-814d486"
 
-          [mod]
-          id = "nova_capes"
-          name = "Nova Capes"
-          version = "0.1.0"
-          authors = ["IsoFlare"]
-          license = "MIT"
-          description = "Cape wardrobe and cosmetic system."
-          EOF
-          cp src/lib.rs nova-capes/src/lib.rs
+          [mod
